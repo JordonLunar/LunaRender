@@ -1,10 +1,15 @@
 {
-    "name": "ordr-server",
+    "name": "luna-render",
     "version": "1.0.0",
-    "description": "Automate osu! replay recording",
+    "description": "LunaRender — self-hosted osu! replay video renderer",
     "main": "main.js",
     "scripts": {
-        "start": "nodemon -x 'node main.js || touch main.js'"
+        "start": "node main.js",
+        "start:dev": "nodemon main.js",
+        "start:files": "node scripts/file-server.js",
+        "start:sftp": "node scripts/local-sftp.js",
+        "init:mongo": "node scripts/init-mongo.js",
+        "register:client": "node scripts/register-client.js"
     },
     "author": "MasterIO",
     "license": "MIT",

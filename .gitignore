@@ -1,4 +1,6 @@
-.history
-node_modules
+data/
+node_modules/
 src/middlewares/replays
+.history
 config.json
+data/sftp-keys/

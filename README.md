@@ -1,113 +1,95 @@
-# o!rdr server
+# LunaRender
 
-o!rdr is a free and easy-to-use API / website that allows you to render osu! videos of replays using [danser](https://github.com/Wieku/danser-go).
-This is an open-source version of the o!rdr server, the official instance is and will always be at https://ordr.issou.best.
-This open-source version of the o!rdr server is meant to be used for private purposes (its API / websocket shouldn't be used by the public).
-It is different from the official instance, and has useless features for private instances removed from it compared to the official instance.
+**LunaRender** is a self-hosted osu! replay video renderer. It automates rendering replays to video using [danser](https://github.com/Wieku/danser-go) and the [o!rdr client](https://github.com/MasterIO02/ordr-client).
 
-## What can it do?
+This project is a Windows-friendly fork of the [o!rdr server](https://github.com/MasterIO02/ordr-server) with local development tooling (MongoDB replica set helper, file server, optional SFTP, direct local file storage).
 
-This server can automate osu! replay rendering, by using [danser](https://github.com/Wieku/danser-go) with the [o!rdr client](https://github.com/MasterIO02/ordr-client).
-It's a "fork" / snapshot of the private official o!rdr instance server at rev15, meaning all video customization features from this version are available on this open-source version.
-Compared to the official instance, this open-source version intentionally lacks:
+## Features
 
--   Skin management, meaning all skins need to be already available in the rendering clients
--   Score, priority, and average times for clients (the average benchmark FPS is used as priority)
--   Thumbnail generation
--   Link generation / upload to a platform
--   danser auto-updating (the server + client will get updated as soon as possible to work with the latest official danser versions available, but there's no need to update them if you don't need to)
--   Usernames, players, and IP bans
--   Rate limiting POST and GET requests
+- Queue and render osu!standard replays via HTTP API
+- Real-time progress over WebSocket
+- Local single-PC setup (server + client on one machine)
+- GPU encoding via NVENC / QSV / CPU (client-side)
+- Beatmap mirrors: beatconnect, kitsu, chimu
 
-We are not looking to add those features or any other to this open-source version of the o!rdr server for now.
+## Requirements
 
-For every render, the server makes 2 requests to the osu! API for the initial parsing of the replay and fetch map information, and 1 request when trying to distribute a render to a connected client to one of the beatmap mirror API, + download the map if necessary.
-The bundled beatmap mirrors API are [beatconnect](https://beatconnect.io/), [Mino](https://catboy.best/).
+- **Node.js** 16+ (22+ recommended for the client)
+- **MongoDB** with a replica set (single-node is fine)
+- **osu! API v1 key** from [osu.ppy.sh/home/account/edit](https://osu.ppy.sh/home/account/edit)
+- **[ordr-client](https://github.com/MasterIO02/ordr-client)** with danser (GPU + display required)
+- Windows, Linux, or macOS for the server; client supports Windows and Linux
 
-The o!rdr server exposes an easy-to-use API and a websocket to track render progress in real time.
+## Quick start (Windows)
 
-## How to use it?
+1. Clone this repository and install dependencies:
 
-### Prerequisites:
+   ```powershell
+   git clone https://github.com/JordonLunar/LunaRender.git
+   cd LunaRender
+   npm install
+   ```
 
--   A MongoDB server with a [replica set](https://docs.mongodb.com/manual/tutorial/deploy-replica-set/), [it can work with only 1 server](https://docs.mongodb.com/manual/tutorial/convert-standalone-to-replica-set/). A replica set is needed to watch for changes on the database. MongoDB Atlas not tested.
--   A web server (nginx, apache, anything that can make a browser download a file via a direct link, replays and beatmaps files provided by FTP)
--   NodeJS v16+ (latest v14 should work, but sometimes has problems with performance tracking and fs operations, v16 is better)
+2. Copy the example config and fill in your osu! API key:
 
-### Installation:
+   ```powershell
+   copy config.example.json config.json
+   ```
 
-1. Configure your MongoDB server. Make sure you have a replica set, create a database with whatever name you want, and if asked create a collection named "renders"
-2. Clone this repository, extract the files to your host
-3. Modify the config.json file. Fill all fields in the `auth` section, except the beatconnect API key if you don't want to use beatconnect. The FTP settings are where the maps and replays will be uploaded for the clients to download them.
-4. Also fill some fields in the `general` section: all paths and base URLs are needed for the server and clients to work correctly, as well as the pattern for the result videos names. See the config.json documentation section below.
-5. Run 'npm install' at the root of the o!rdr server folder to install the required dependecies
-6. Run the server with `npm start`
+3. Install MongoDB and MongoDB Shell (optional helper):
 
-Find the documentation of the API and websocket [here](https://ordr.issou.best/open-docs).
+   ```powershell
+   winget install MongoDB.Server MongoDB.Shell
+   ```
 
-### Configure the client:
+4. Start everything:
 
-The [client](https://github.com/MasterIO02/ordr-client) is what's going to be rendering the videos. Its host needs to have a fairly recent GPU and run with a desktop environment / display connected (if using Linux) to run danser. The installation instructions are located on the client's readme file.
+   ```powershell
+   .\start-local.ps1
+   ```
 
-To use a custom server with the client, you need to run it 1 time to let it generate the default config. Then, close it and fill `customServer.apiUrl` and `customServer.clientUrl`. Local networks are supported. Default ports are 3002 for the apiUrl and 8500 for the clientUrl.
+5. In a second terminal, set up and run the [ordr-client](https://github.com/MasterIO02/ordr-client) pointed at `http://127.0.0.1:3002` (see client `dev.server` config).
 
-### First run
+6. Submit a render:
 
-On the first run, if everything is configured correctly, the server is going to generate a configuration document in the `settings` collection in your MongoDB database. You can modify this document while the server is running and the change will be applied in the 30 next seconds.
-It is recommended to use MongoDB Compass to make modifications to the database easily.
+   ```powershell
+   curl.exe -X POST http://127.0.0.1:3002/renders `
+     -F "replayFile=@C:\path\to\replay.osr" `
+     -F "username=YourName" `
+     -F "resolution=1280x720" `
+     -F "skin=default"
+   ```
 
--   `apisToUse`: array, contains the order to use when querying the beatmap APIs (from where the server will download the maps). Default is beatconnect first (index 0), kitsu second (index 1), chimu third (index 2). You can also use another beatmap mirror, but you will need to create a new file to support it first in `src/renderServer/beatmapApis`. You can use the beatconnect.js file as a template to create it. Feel free to make a pull request to have it added in this repository.
--   `version`: string, the "latest" one will always be selected.
--   `rejectAllRenders`: boolean, if enabled the o!rdr server will reject all renders.
+Videos are saved to `data/videos/`.
 
-After having made the benchmark and submitted the application for the first client to your server, you will need to enable it in the `servers` collection. Just turn the `enabled` boolean value from false to true of your new client.
+## npm scripts
 
-The `beatmaps` collection stores the already downloaded beatmaps with their last update time to redownload them if they get updated.
-The `renders` collection stores all the renders information. You can trigger the emergency stop for a render from there
+| Script | Description |
+|--------|-------------|
+| `npm start` | Start the LunaRender server |
+| `npm run init:mongo` | Start local MongoDB (port 27018) and init replica set |
+| `npm run start:files` | HTTP server for maps/replays (port 8080) |
+| `npm run start:sftp` | Optional SFTP server (port 2222) |
+| `npm run register:client` | Register a render client in MongoDB |
 
-## Extensions
+## API
 
-You will need to use extensions if you want to do more than what the vanilla o!rdr server can do. Check the files in the `extensions` folder.
-Each of them will be run at a specific point in the lifetime of a render: beforeRenderFinished, for example, runs when a render is in the "Finalizing..." state. This is where you should add your logic if you want to generate a link or a thumbnail.
-If all you need is the output video in a folder on the server, then you don't need to use extensions.
+Documentation matches the o!rdr open-source API: [ordr.issou.best/open-docs](https://ordr.issou.best/open-docs)
 
-## config.json file
+- **API:** `http://localhost:3002`
+- **Progress WebSocket:** port `9500`
+- **Client WebSocket:** port `8500`
 
-`auth` section:
+## Configuration
 
--   `mongo_username`: the username that will be used to connect to your MongoDB instance
--   `mongo_auth_source`: If your user has admin privileges, you should use "admin"
--   `mongo_pass`: the password of the user
--   `mongo_url`: the IP:port of the server (no "http://" or "https://")
--   `mongo_db_name`: the name of the database that will be used by the o!rdr server
--   `ftp_host`: the IP of the FTP that the o!rdr server will use to upload maps and replays. The port needs to be 22.
--   `ftp_username` / `ftp_pass`: auth informations
--   `osu_api_key`: your osu! api v1 key
--   `beatconnect_api_key`: your beatconnect API key, if using their mirror
+See `config.example.json`. Required fields:
 
-`general` section:
+- `auth.osu_api_key` — osu! API v1 key
+- `general.videos_path` — where finished videos are stored
+- `general.external_*_download_link` — URLs the client uses to download maps/replays
 
--   `api_port`: the port where the API will run
--   `websocket_port`: the port where the websocket will run
--   `clients_websocket_port`: the port where the clients websocket will run
--   `videos_path`: the path where the videos will be saved
--   `external_map_download_link` the base link that will be used for the clients to download the beatmaps
--   `external_replay_download_link`: the base link that will be used for the clients to download the replays
--   `ftp_map_upload_path`: the path on the FTP where the maps will be saved
--   `ftp_replay_upload_path`: the path on the FTP where the replays will be saved
--   `set_online_client_timeout`: the timeout before a connecting client is set online and ready to receive jobs
--   `minimum_client_version`: the minimum client version required
--   `videos_filename_schema`: the pattern / schema for the output video filename. Written in javascript template string. Available variables: `beatmapDifficultyRating`, `replayUsername`, `artist`, `title`, `difficulty`, `titleModPrefix`, `replayMods`, `accuracy`, `randomString` (4 characters)
-    `title_mod_prefix`: the prefix in the title when the replay has mods, is automatically empty if the replay doesn't have mods
+On localhost, LunaRender copies uploads directly to `data/maps` and `data/replays` (no SFTP required).
 
-Paths and links have to have a "/" at the end.
+## License
 
-`other` section:
-
--   `min_stars_for_motion_blur`: the minimum beatmap stars to allow motion blur. Set 0 to disable
--   `max_song_length`: the maximum song length to allow rendering in seconds
--   `reject_auto_mod`: reject auto mod or not
-
-## Donate
-
-See https://ordr.issou.best/donate and/or the FUNDING.yml file.
+MIT — see [LICENSE](LICENSE). Based on [MasterIO02/ordr-server](https://github.com/MasterIO02/ordr-server).

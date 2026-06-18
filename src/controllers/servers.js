@@ -1,5 +1,15 @@
 const Server = require("../models/server")
 const { getFromCache, cache } = require("../utils/cache")
+const config = require("../../config.json")
+
+exports.getVersion = (req, res) => {
+    res.status(200).json({
+        validateFiles: [],
+        danserVersion: "0.11.0",
+        minimumClientVersion: config.general.minimum_client_version,
+        maximumClientVersion: 99
+    })
+}
 
 exports.createServer = (req, res, next) => {
     const server = new Server({

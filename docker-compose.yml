@@ -1,0 +1,32 @@
+services:
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27018:27017"
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - ./data/mongo-docker:/data/db
+
+  mongo-init:
+    image: mongo:7
+    depends_on:
+      - mongodb
+    restart: "no"
+    entrypoint:
+      - bash
+      - -c
+      - |
+        until mongosh --host mongodb:27017 --eval "db.adminCommand({ ping: 1 })" &>/dev/null; do sleep 1; done
+        mongosh --host mongodb:27017 --eval "try { rs.status() } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'127.0.0.1:27018'}]}) }"
+        mongosh --host mongodb:27017 --eval "db.getSiblingDB('ordr').createCollection('renders')"
+
+  sftp:
+    image: atmoz/sftp
+    restart: unless-stopped
+    ports:
+      - "2222:22"
+    volumes:
+      - ./data/maps:/home/ordr/maps
+      - ./data/replays:/home/ordr/replays
+    command: ordr:ordrlocal:1001:1001:maps,replays

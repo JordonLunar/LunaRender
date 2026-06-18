@@ -1,3 +1,3 @@
 require("log-timestamp")
-console.log("[BOOT] open-o!rdr-server started")
+console.log("[BOOT] LunaRender started")
 require("./src/server")

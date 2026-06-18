@@ -12,7 +12,12 @@ const rendersRoutes = require("./routes/renders")
 const serversRoutes = require("./routes/servers")
 const uploadsRoutes = require("./routes/uploads")
 
-let mongoUrl = `mongodb://${config.auth.mongo_username}:${config.auth.mongo_pass}@${config.auth.mongo_url}/${config.auth.mongo_db_name}?authSource=${config.auth.mongo_auth_source}`
+let mongoUrl
+if (config.auth.mongo_username && config.auth.mongo_pass) {
+    mongoUrl = `mongodb://${config.auth.mongo_username}:${config.auth.mongo_pass}@${config.auth.mongo_url}/${config.auth.mongo_db_name}?authSource=${config.auth.mongo_auth_source}`
+} else {
+    mongoUrl = `mongodb://${config.auth.mongo_url}/${config.auth.mongo_db_name}?directConnection=true`
+}
 
 app.set("trust proxy", true)
 
@@ -44,7 +49,7 @@ app.use((req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", "*")
     res.setHeader("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept")
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-    res.setHeader("X-Powered-By", "Express - o!rdr")
+    res.setHeader("X-Powered-By", "LunaRender")
     next()
 })
 

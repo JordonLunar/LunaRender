@@ -7,10 +7,11 @@ const fs = require("fs")
 const randomstring = require("randomstring")
 const wget = require("wget-improved")
 const crypto = require("crypto")
+const { isLocalFtp, uploadLocalFile } = require("../utils/localStorage")
 
 sftp.connect({
     host: config.auth.ftp_host,
-    port: "22",
+    port: String(config.auth.ftp_port || 22),
     username: config.auth.ftp_username,
     password: config.auth.ftp_pass
 })
@@ -89,6 +90,9 @@ exports.uploadFileToServer = async (req, res, next) => {
     let remote = `${config.general.ftp_replay_upload_path}${filename}`
 
     async function uploadReplay() {
+        if (isLocalFtp(config)) {
+            return uploadLocalFile(output + filename, remote)
+        }
         try {
             await sftp.put(data, remote)
             return true

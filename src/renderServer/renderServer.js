@@ -21,6 +21,7 @@ const findAndFlagOfflineClient = require("./modules/findAndFlagOfflineClient")
 const markFailedRender = require("./modules/markFailedRender")
 const getSettings = require("../utils/getSettings")
 const getRenderInfo = require("./modules/getRenderInfo")
+const { isLocalFtp, uploadLocalFile, existsLocal } = require("../utils/localStorage")
 
 // Extensions import
 const onRenderStart = require("../../extensions/onRenderStart")
@@ -33,7 +34,7 @@ let connectedServers = [],
 
 sftp.connect({
     host: config.auth.ftp_host,
-    port: "22",
+    port: String(config.auth.ftp_port || 22),
     username: config.auth.ftp_username,
     password: config.auth.ftp_pass
 })
@@ -265,7 +266,7 @@ exports.renderServer = () => {
             await callApis(false, "start")
 
             renderId = renderToSend._id
-            if (await sftp.exists(`${config.general.ftp_map_upload_path}${mapFilename}.osz`)) {
+            if ((isLocalFtp(config) && (await existsLocal(`${config.general.ftp_map_upload_path}${mapFilename}.osz`))) || (await sftp.exists(`${config.general.ftp_map_upload_path}${mapFilename}.osz`))) {
                 console.log(`[renderServer] Map ${mapFilename} is present.`)
                 beatmap = await Beatmap.findOne({
                     id: renderToSend.mapID
@@ -309,7 +310,11 @@ exports.renderServer = () => {
                 const fileData = Buffer.from(response.data, "binary")
                 fs.writeFileSync(beatmapOutput, fileData)
                 let remote = `${config.general.ftp_map_upload_path}${mapFilename}.osz`
-                await sftp.put(beatmapOutput, remote)
+                if (isLocalFtp(config)) {
+                    await uploadLocalFile(beatmapOutput, remote)
+                } else {
+                    await sftp.put(beatmapOutput, remote)
+                }
                 // remove the map after having uploaded it via ftp
                 fs.rmSync(beatmapOutput)
                 console.log(
